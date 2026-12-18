@@ -419,6 +419,10 @@ module Engine
         STARTING_CASH = { 3 => 900, 4 => 675, 5 => 540, 6 => 450 }.freeze
 
         CORPORATION_COUNT = 11
+        FULL_GAME_CORPORATION_COUNT = 13
+        FULL_GAME_REGION_CORPORATIONS = {
+          'GB' => %w[LNWR GWR NBR],
+        }.freeze
         REGION_CORPORATIONS = {
           'FR' => %w[PLM MIDI OU CPS],
           'AHE' => %w[SB BH KFN],
@@ -517,6 +521,11 @@ module Engine
           'SBB' => 'CH',
           'GL' => 'BNL',
           'NRS' => 'BNL',
+          'LNWR' => 'GB',
+          'GWR' => 'GB',
+          'NBR' => 'GB',
+          'ZPB' => 'ESP',
+          'MZA' => 'ESP',
         }.freeze
 
         DOUBLE_HEX = %w[G15 G19 J12 J18 K5].freeze
@@ -921,7 +930,7 @@ module Engine
         def init_loans
           @loan_value = 100
 
-          Array.new(self.class::CORPORATION_COUNT * 10) { |id| Loan.new(id, @loan_value) }
+          Array.new(corporation_count * 10) { |id| Loan.new(id, @loan_value) }
         end
 
         def init_share_pool
@@ -1782,7 +1791,18 @@ module Engine
         def game_corporations
           return super unless full_game?
 
-          super.map { |corporation| corporation.merge(self.class::FULL_GAME_NATIONAL_HOMES.fetch(corporation[:sym], {})) }
+          super.map { |corporation| corporation.merge(self.class::FULL_GAME_NATIONAL_HOMES.fetch(corporation[:sym], {})) } +
+            self.class::FULL_GAME_CORPORATIONS
+        end
+
+        def corporation_count
+          full_game? ? self.class::FULL_GAME_CORPORATION_COUNT : self.class::CORPORATION_COUNT
+        end
+
+        def region_corporations
+          return self.class::REGION_CORPORATIONS unless full_game?
+
+          self.class::FULL_GAME_REGION_CORPORATIONS.merge(self.class::REGION_CORPORATIONS)
         end
 
         def operating_rights(entity)
@@ -1921,14 +1941,14 @@ module Engine
 
           # Select one of the corporations based in each of France, A-H, Germany & Italy
           starting_corps = []
-          self.class::REGION_CORPORATIONS.each do |_, v|
+          region_corporations.each_value do |v|
             corp = corps.find { |c| v.include?(c.name) }
             starting_corps << corp
             corps.delete(corp)
           end
 
           # Fill up with random corporations from all regions
-          corps_count = self.class::CORPORATION_COUNT - self.class::REGION_CORPORATIONS.size
+          corps_count = corporation_count - region_corporations.size
           corps.each_with_index do |c, index|
             if index < corps_count
               starting_corps << c

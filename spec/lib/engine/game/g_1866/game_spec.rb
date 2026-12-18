@@ -82,6 +82,12 @@ describe Engine::Game::G1866::Game do
       expect(game.corporation_by_id('GB').coordinates).to include('F6', 'A3')
       expect(game.national_hexes('ESP')).to include('R0', 'U1')
     end
+
+    it 'puts 13 public companies in play, one of them from Great Britain (§3.1)' do
+      in_play = game.corporations.select { |c| game.corporation?(c) }
+      expect(in_play.size).to eq(13)
+      expect(in_play.map(&:id)).to include(satisfy { |id| %w[LNWR GWR NBR].include?(id) })
+    end
   end
 
   describe 'setup (§3.1)' do
