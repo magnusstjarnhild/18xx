@@ -738,6 +738,16 @@ module Engine
             text_color: 'black',
           },
         ].freeze
+
+        FULL_GAME_NATIONAL_HOMES = {
+          'GB' => {
+            coordinates: %w[F6 F6 F6 F6 A3 D6 G3 E1 E3 G1 D2 F2 D4],
+            city: [0, 1, 2, 3],
+          },
+          'ESP' => {
+            coordinates: %w[O1 T2 R0 R4 U1],
+          },
+        }.freeze
       end
     end
   end

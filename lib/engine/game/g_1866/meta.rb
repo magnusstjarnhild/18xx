@@ -19,6 +19,14 @@ module Engine
         GAME_RULES_URL = 'https://docs.google.com/document/d/1EH8REWBU68orMZI8M_cZ0Kc8v65YXb1l_ogSEzlz93g'
 
         PLAYER_RANGE = [3, 6].freeze
+
+        OPTIONAL_RULES = [
+          {
+            sym: :full_game,
+            short_name: 'Full Game (Great Britain and Spain)',
+            desc: 'Great Britain and Spain are on the map with their public companies.',
+          },
+        ].freeze
       end
     end
   end

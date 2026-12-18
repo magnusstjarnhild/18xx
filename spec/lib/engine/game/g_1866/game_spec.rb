@@ -63,6 +63,27 @@ describe Engine::Game::G1866::Game do
     end
   end
 
+  describe 'Full Game (Great Britain and Spain)' do
+    let(:game) { described_class.new(%w[a b c], seed: 1, optional_rules: [:full_game]) }
+
+    it 'puts Great Britain and Spain on the map' do
+      expect(game.hex_by_id('A3').location_name).to eq('Scotland')
+      expect(game.hex_by_id('R0').location_name).to eq('Madrid')
+      expect(%w[E7 G5 P4].map { |h| game.hex_by_id(h).tile.offboards.size }).to eq([0, 0, 0])
+    end
+
+    it 'makes London a C hex, so all seven configurations are used (§3.4)' do
+      expect(game.hex_by_id('F6').location_name).to eq('London')
+      labels = %w[F6 R18 L24 H10 J6 L12 F22].map { |h| game.hex_by_id(h).tile.label.to_s }
+      expect(labels).to match_array(described_class::C_TILE_LABEL)
+    end
+
+    it 'gives Great Britain and Spain their home regions' do
+      expect(game.corporation_by_id('GB').coordinates).to include('F6', 'A3')
+      expect(game.national_hexes('ESP')).to include('R0', 'U1')
+    end
+  end
+
   describe 'setup (§3.1)' do
     let(:game) { described_class.new(%w[a b c], seed: 1) }
     let(:in_play) { game.corporations.select { |c| game.corporation?(c) } }
@@ -89,7 +110,7 @@ describe Engine::Game::G1866::Game do
     end
 
     it 'gives each C hex a different one of the seven configurations' do
-      labels = described_class::C_TILE_HEX.map { |h| game.hex_by_id(h).tile.label.to_s }
+      labels = %w[R18 L24 H10 J6 L12 F22].map { |h| game.hex_by_id(h).tile.label.to_s }
       expect(labels.uniq.size).to eq(6)
       expect(labels - described_class::C_TILE_LABEL).to be_empty
     end

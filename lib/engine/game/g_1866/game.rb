@@ -437,7 +437,6 @@ module Engine
         }.freeze
 
         C_TILE_LABEL = %w[C1 C2 C3 C4 C5 C6 C7].freeze
-        C_TILE_HEX = %w[R18 L24 H10 J6 L12 F22].freeze
 
         C_TILE_UPGRADE = {
           'C1' => 'C7',
@@ -610,6 +609,10 @@ module Engine
                      E19 E21 F16 F18 I17 I19 J16 J18 J20 K17 K19 K21 I13 I15 J14 K15 H20 H22 I21 I23],
           'IT' => %w[R12 S21 S23 S25 T20 T22 T24 U21 V18 V20 W19 N12 O13 O15 P14 Q15 R14 S13 S15 S17 T12 T14 T16 T18 M17
                      N14 N16 N18 N20 O17 P18 Q19 R18 R20 S19 P16 Q17],
+        }.freeze
+        FULL_GAME_NATIONAL_REGION_HEXES = {
+          'GB' => %w[A3 B2 B4 C3 C5 D2 D4 D6 E1 E3 E5 E7 F2 F4 F6 F8 G1 G3 G5 G7 H4],
+          'ESP' => %w[O1 P0 P2 P4 Q1 Q3 Q5 R0 R2 R4 S1 S3 T0 T2 U1],
         }.freeze
 
         NATIONAL_TILE_LAYS = [{ lay: true, upgrade: true, cost: 0 }].freeze
@@ -1743,12 +1746,43 @@ module Engine
         end
 
         def national_hexes(corporation_id)
-          hexes = self.class::NATIONAL_REGION_HEXES[corporation_id].dup
+          hexes = national_region_hexes(corporation_id).dup
           # Special case for AHE
           if corporation_id == 'AHE' && !@major_national_formed[self.class::ITALY_NATIONAL]
             hexes.concat(self.class::NATIONAL_REGION_HEXES['LV'])
           end
           hexes
+        end
+
+        def national_region_hexes(corporation_id)
+          full_game_hexes = self.class::FULL_GAME_NATIONAL_REGION_HEXES[corporation_id] if full_game?
+          full_game_hexes || self.class::NATIONAL_REGION_HEXES[corporation_id]
+        end
+
+        def full_game?
+          @optional_rules.include?(:full_game)
+        end
+
+        def optional_hexes
+          return super unless full_game?
+
+          self.class::HEXES.to_h do |color, hexes|
+            remaining = hexes.transform_keys { |coords| coords - self.class::FULL_GAME_REMOVED_HEXES }
+            [color, remaining.merge(self.class::FULL_GAME_HEXES.fetch(color, {}))]
+          end
+        end
+
+        def location_name(coord)
+          return super unless full_game?
+          return self.class::FULL_GAME_LOCATION_NAMES[coord] if self.class::FULL_GAME_LOCATION_NAMES.include?(coord)
+
+          super unless self.class::FULL_GAME_REMOVED_HEXES.include?(coord)
+        end
+
+        def game_corporations
+          return super unless full_game?
+
+          super.map { |corporation| corporation.merge(self.class::FULL_GAME_NATIONAL_HOMES.fetch(corporation[:sym], {})) }
         end
 
         def operating_rights(entity)
@@ -1876,9 +1910,8 @@ module Engine
 
         def setup_capital_hex
           labels = self.class::C_TILE_LABEL.sort_by { rand }
-          self.class::C_TILE_HEX.zip(labels).each do |hex_id, label|
-            hex_by_id(hex_id).tile.label = label
-          end
+          c_hexes = @hexes.select { |hex| hex.tile.label.to_s == 'C' }
+          c_hexes.zip(labels).each { |hex, label| hex.tile.label = label }
         end
 
         def setup_corporations
