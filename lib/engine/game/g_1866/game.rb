@@ -416,6 +416,8 @@ module Engine
 
         # *********** 1866 Specific constants ***********
         CERT_LIMIT = { 3 => 28, 4 => 24, 5 => 20, 6 => 17 }.freeze
+        FULL_GAME_CERT_LIMIT = { 3 => 33, 4 => 28, 5 => 23, 6 => 19 }.freeze
+        FULL_GAME_TRAIN_COUNT = { '5' => 5 }.freeze
         STARTING_CASH = { 3 => 900, 4 => 675, 5 => 540, 6 => 450 }.freeze
 
         CORPORATION_COUNT = 11
@@ -1793,6 +1795,16 @@ module Engine
 
           super.map { |corporation| corporation.merge(self.class::FULL_GAME_NATIONAL_HOMES.fetch(corporation[:sym], {})) } +
             self.class::FULL_GAME_CORPORATIONS
+        end
+
+        def game_cert_limit
+          full_game? ? self.class::FULL_GAME_CERT_LIMIT : super
+        end
+
+        def num_trains(train)
+          return super unless full_game?
+
+          self.class::FULL_GAME_TRAIN_COUNT[train[:name]] || super
         end
 
         def corporation_count

@@ -83,6 +83,11 @@ describe Engine::Game::G1866::Game do
       expect(game.national_hexes('ESP')).to include('R0', 'U1')
     end
 
+    it 'has five 5 trains and the full game certificate limit (table 1)' do
+      expect(game.depot.trains.count { |t| t.name == '5' }).to eq(5)
+      expect(game.cert_limit).to eq(33)
+    end
+
     it 'puts 13 public companies in play, one of them from Great Britain (§3.1)' do
       in_play = game.corporations.select { |c| game.corporation?(c) }
       expect(in_play.size).to eq(13)
