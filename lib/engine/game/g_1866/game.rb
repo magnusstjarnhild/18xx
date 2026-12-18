@@ -1042,6 +1042,7 @@ module Engine
             G1866::Step::FirstTurnHousekeeping,
             G1866::Step::Convert,
             G1866::Step::Track,
+            G1866::Step::DestinationToken,
             G1866::Step::Token,
             G1866::Step::Route,
             G1866::Step::Dividend,
@@ -2005,6 +2006,36 @@ module Engine
           end
         end
 
+        def can_place_destination_token?(corporation)
+          return false if !corporation?(corporation) || !corporation.destination_coordinates || !corporation.next_token
+
+          city = destination_city(corporation)
+          !city.tokened_by?(corporation) && hex_operating_rights?(corporation, city.hex) &&
+            destination_connected?(corporation, city)
+        end
+
+        def destination_connected?(corporation, city)
+          home_cities(corporation).any? { |home| @graph.connected_nodes_by_token(corporation, home).include?(city) }
+        end
+
+        def place_destination_token!(corporation)
+          city = destination_city(corporation)
+          extra_slot = !city.get_slot(corporation)
+          city.place_token(corporation, corporation.next_token, free: true, check_tokenable: false, extra_slot: extra_slot)
+          clear_graph_for_entity(corporation)
+          @log << "#{corporation.name} places its destination token on #{city.hex.location_name} (#{city.hex.id})"
+        end
+
+        def destination_city(corporation)
+          hex_by_id(corporation.destination_coordinates).tile.cities.first
+        end
+
+        def home_cities(corporation)
+          Array(corporation.coordinates).flat_map do |coordinates|
+            hex_by_id(coordinates).tile.cities.select { |city| city.tokened_by?(corporation) }
+          end
+        end
+
         def destination_pile
           full_game? ? self.class::DESTINATIONS + self.class::FULL_GAME_DESTINATIONS : self.class::DESTINATIONS
         end
@@ -2079,11 +2110,17 @@ module Engine
           @blocking_corporation ||= Corporation.new(sym: 'B', name: 'Blocking', logo: '1866/blocking', tokens: [0])
         end
 
-        def add_extra_city_slot!(hex)
-          return unless @city_adjustments&.[](hex.id) == :extra_slot
-
+        def update_city_slots!(hex)
           city = hex.tile.cities.first
-          city.tokens << nil if city.tokens.size == city.normal_slots
+          return unless city
+
+          city.tokens << nil if @city_adjustments&.[](hex.id) == :extra_slot && city.tokens.size == city.normal_slots
+          city.extra_tokens.dup.each do |token|
+            next unless (slot = city.get_slot(token.corporation))
+
+            city.extra_tokens.delete(token)
+            city.tokens[slot] = token
+          end
         end
 
         def city_adjustment_revenue(route, stops)

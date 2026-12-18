@@ -125,6 +125,39 @@ describe Engine::Game::G1866::Game do
       expect(destinations).to include('G1', 'D6', 'E3')
     end
 
+    it 'places the next token in the destination for free' do
+      company = companies.first
+      city = game.destination_city(company)
+      token = company.next_token
+      game.place_destination_token!(company)
+      expect(city.tokens).to include(token)
+      expect(company.cash).to eq(0)
+      hex = city.hex
+      expect(game.log.to_a.last.message).to eq("#{company.name} places its destination token on #{hex.location_name} (#{hex.id})")
+    end
+
+    it 'places the token beside a full city until an upgrade creates a token space' do
+      company, other = companies.take(2)
+      city = game.destination_city(company)
+      city.place_token(other, other.next_token, check_tokenable: false)
+      game.place_destination_token!(company)
+      expect(city.extra_tokens.map(&:corporation)).to eq([company])
+      expect(city.tokened_by?(company)).to be(true)
+
+      hex = city.hex
+      hex.lay(game.tiles.find { |t| t.name == '57' })
+      hex.lay(game.tiles.find { |t| t.name == '15' })
+      game.update_city_slots!(hex)
+      expect(hex.tile.cities.first.tokens.compact.map(&:corporation)).to eq([other, company])
+      expect(hex.tile.cities.first.extra_tokens).to be_empty
+    end
+
+    it 'needs a route from home to the destination' do
+      company = companies.first
+      company.owner = game.players.first
+      expect(game.can_place_destination_token?(company)).to be(false)
+    end
+
     it 'never makes a destination a terminus' do
       rules = %i[company_destinations city_adjustments]
       termini = (1..10).flat_map do |seed|
@@ -176,7 +209,7 @@ describe Engine::Game::G1866::Game do
     def upgrade!(hex_id, tile_name)
       hex = game.hex_by_id(hex_id)
       hex.lay(game.tiles.find { |t| t.name == tile_name && !t.hex })
-      game.add_extra_city_slot!(hex)
+      game.update_city_slots!(hex)
     end
 
     it 'logs the adjustment of each city that is not blank' do
