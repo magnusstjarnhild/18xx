@@ -444,6 +444,14 @@ module Engine
 
         C_TILE_LABEL = %w[C1 C2 C3 C4 C5 C6 C7].freeze
 
+        DOUBLE_TOWN_LOCATIONS = %w[G15 G19 J18 J12 K5 K23 L20 H12 H18 J16 L8 S21].freeze
+        FULL_GAME_DOUBLE_TOWN_LOCATIONS = %w[E5 F4 Q3].freeze
+        DOUBLE_TOWN_LOCATION_TILES = [
+          { name: 'blank hex', towns: 0, count: 5 },
+          { name: 'single town', towns: 1, count: 5 },
+          { name: 'double town', towns: 2, count: 8 },
+        ].freeze
+
         C_TILE_UPGRADE = {
           'C1' => 'C7',
           'C2' => 'C8',
@@ -1212,6 +1220,8 @@ module Engine
           # Set up the blocking ferry hexes
           setup_ferry_hex
 
+          setup_double_town_locations if double_town_locations?
+
           @final_round = nil
           @game_end_three_rounds = nil
           @game_end_triggered_corporation = nil
@@ -1775,6 +1785,16 @@ module Engine
           @optional_rules.include?(:full_game)
         end
 
+        def double_town_locations?
+          @optional_rules.include?(:double_town_locations)
+        end
+
+        def game_tiles
+          return super unless double_town_locations?
+
+          super.merge(self.class::DOUBLE_TOWN_TILES)
+        end
+
         def optional_hexes
           return super unless full_game?
 
@@ -1939,6 +1959,23 @@ module Engine
           @stock_turn_token_in_play[player] << corporation
           @stock_turn_token_number[player] += 1
           @stock_turn_token_count[player] -= 1
+        end
+
+        def setup_double_town_locations
+          tiles = self.class::DOUBLE_TOWN_LOCATION_TILES.flat_map { |tile| Array.new(tile[:count], tile) }.sort_by { rand }
+          double_town_locations.zip(tiles).each do |hex_id, tile|
+            @log << "Double town location #{hex_id} is a #{tile[:name]}"
+            hex = hex_by_id(hex_id)
+            next if hex.tile.towns.size == tile[:towns]
+
+            code = (['town=revenue:0'] * tile[:towns]) + ["frame=color:#{hex.tile.frame.color}"]
+            hex.lay(Engine::Tile.from_code(hex_id, :white, code.join(';'), preprinted: true))
+          end
+        end
+
+        def double_town_locations
+          locations = self.class::DOUBLE_TOWN_LOCATIONS
+          full_game? ? locations + self.class::FULL_GAME_DOUBLE_TOWN_LOCATIONS : locations
         end
 
         def setup_capital_hex

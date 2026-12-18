@@ -26,6 +26,11 @@ module Engine
             short_name: 'Full Game (Great Britain and Spain)',
             desc: 'Great Britain and Spain are on the map with their public companies.',
           },
+          {
+            sym: :double_town_locations,
+            short_name: 'Double town locations',
+            desc: 'At setup each double town location becomes a blank hex, a single town or a double town.',
+          },
         ].freeze
       end
     end

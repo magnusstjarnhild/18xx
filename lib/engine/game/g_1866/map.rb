@@ -740,6 +740,8 @@ module Engine
           },
         }.freeze
 
+        DOUBLE_TOWN_TILES = { '630' => 1, '631' => 1, '632' => 1, '633' => 1 }.freeze
+
         FULL_GAME_LOCATION_NAMES = {
           'A3' => 'Scotland',
           'D2' => 'Liverpool',

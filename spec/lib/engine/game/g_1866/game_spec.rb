@@ -95,6 +95,36 @@ describe Engine::Game::G1866::Game do
     end
   end
 
+  describe 'double town locations (§3.6.3)' do
+    let(:game) { described_class.new(%w[a b c], seed: 1, optional_rules: [:double_town_locations]) }
+
+    def towns
+      game.double_town_locations.map { |h| game.hex_by_id(h).tile.towns.size }
+    end
+
+    it 'draws a blank hex, single town or double town for each location' do
+      expect(towns.tally).to eq(0 => 2, 1 => 3, 2 => 7)
+    end
+
+    it 'changes the base map, so players build normal track there' do
+      double_town = game.hex_by_id('K23').tile
+      expect(game.upgrades_to?(double_town, game.tiles.find { |t| t.name == '630' })).to be(true)
+      expect(game.upgrades_to?(game.hex_by_id('G15').tile, game.tiles.find { |t| t.name == '7' })).to be(true)
+    end
+
+    it 'adds the British and Spanish locations in the Full Game' do
+      game = described_class.new(%w[a b c], seed: 1, optional_rules: %i[double_town_locations full_game])
+      expect(game.double_town_locations.size).to eq(15)
+      expect(game.log.to_a.map(&:message).grep(/Double town location (E5|F4|Q3) /).size).to eq(3)
+    end
+
+    it 'is not used without the option' do
+      game = described_class.new(%w[a b c], seed: 1)
+      expect(game.hex_by_id('K23').tile.towns.size).to eq(1)
+      expect(game.tiles.map(&:name)).not_to include('630')
+    end
+  end
+
   describe 'setup (§3.1)' do
     let(:game) { described_class.new(%w[a b c], seed: 1) }
     let(:in_play) { game.corporations.select { |c| game.corporation?(c) } }
