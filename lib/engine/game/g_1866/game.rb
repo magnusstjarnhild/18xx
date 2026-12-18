@@ -444,6 +444,9 @@ module Engine
 
         C_TILE_LABEL = %w[C1 C2 C3 C4 C5 C6 C7].freeze
 
+        DESTINATIONS = %w[I15 I23 E17 J22 L18 O21 G11 F10 L14 S23 N18 O13 O5 I1 K9 H8].freeze
+        FULL_GAME_DESTINATIONS = %w[G1 D6 E3 T2 R4].freeze
+
         CITY_ADJUSTMENTS = { one_fewer_slot: 5, extra_slot: 3, plus_ten: 5, terminus: 4, blank: 30 }.freeze
         FULL_GAME_CITY_ADJUSTMENTS = { one_fewer_slot: 6, extra_slot: 3, plus_ten: 6, terminus: 4, blank: 34 }.freeze
         CITY_ADJUSTMENT_NAMES = {
@@ -1233,6 +1236,7 @@ module Engine
           setup_ferry_hex
 
           setup_double_town_locations if double_town_locations?
+          setup_destinations if company_destinations?
           setup_city_adjustments if city_adjustments?
 
           @final_round = nil
@@ -1802,6 +1806,10 @@ module Engine
           @optional_rules.include?(:double_town_locations)
         end
 
+        def company_destinations?
+          @optional_rules.include?(:company_destinations)
+        end
+
         def city_adjustments?
           @optional_rules.include?(:city_adjustments)
         end
@@ -1978,6 +1986,41 @@ module Engine
           @stock_turn_token_count[player] -= 1
         end
 
+        def setup_destinations
+          pile = destination_pile.sort_by { rand }
+          @corporations.select { |c| corporation?(c) }.each do |corporation|
+            hex_id = pile.find { |id| country(id) != home_country(corporation) }
+            unless hex_id
+              @log << "#{corporation.name} gets no destination"
+              next
+            end
+
+            pile.delete(hex_id)
+            corporation.destination_coordinates = hex_id
+            hex = hex_by_id(hex_id)
+            @log << "#{corporation.name} gets the destination #{hex.location_name} (#{hex_id})"
+            corporation.add_ability(Ability::Base.new(type: 'base', description: "Destination: #{hex.location_name} (#{hex_id})"))
+            logo = corporation.logo_filename.delete_suffix('.svg')
+            hex.tile.icons << Part::Icon.new("../logos/#{logo}", "#{corporation.id}_destination")
+          end
+        end
+
+        def destination_pile
+          full_game? ? self.class::DESTINATIONS + self.class::FULL_GAME_DESTINATIONS : self.class::DESTINATIONS
+        end
+
+        def destination_hexes
+          @corporations.filter_map(&:destination_coordinates)
+        end
+
+        def country(hex_id)
+          @corporations.find { |c| major_national_corporation?(c) && national_region_hexes(c.id).include?(hex_id) }&.id
+        end
+
+        def home_country(corporation)
+          Array(self.class::CORPORATIONS_OPERATING_RIGHTS[corporation.id]).first
+        end
+
         def setup_double_town_locations
           tiles = self.class::DOUBLE_TOWN_LOCATION_TILES.flat_map { |tile| Array.new(tile[:count], tile) }.sort_by { rand }
           double_town_locations.zip(tiles).each do |hex_id, tile|
@@ -2000,7 +2043,11 @@ module Engine
             hex.tile.color == :white && !hex.tile.label && !hex.tile.cities.empty? && !hex.tile.cities.any?(&:tokened?)
           end
           adjustments = city_adjustment_pile.flat_map { |adjustment, count| Array.new(count, adjustment) }.sort_by { rand }
-          @city_adjustments = hexes.zip(adjustments).to_h { |hex, adjustment| [hex.id, adjustment] }.reject { |_, a| a == :blank }
+          @city_adjustments = hexes.to_h do |hex|
+            index = destination_hexes.include?(hex.id) ? adjustments.index { |a| a != :terminus } : 0
+            [hex.id, adjustments.delete_at(index)]
+          end
+          @city_adjustments.reject! { |_, adjustment| adjustment == :blank }
           @city_adjustments.each do |hex_id, adjustment|
             hex = hex_by_id(hex_id)
             @log << "#{hex.location_name} (#{hex_id}) gets #{self.class::CITY_ADJUSTMENT_NAMES[adjustment]}"

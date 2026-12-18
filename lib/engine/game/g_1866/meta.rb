@@ -27,6 +27,13 @@ module Engine
             desc: 'Great Britain and Spain are on the map with their public companies.',
           },
           {
+            sym: :company_destinations,
+            short_name: 'Company destinations',
+            desc: 'Each public company draws a destination in another country. Its next token is placed there for '\
+                  'free when it can trace a route to it, and trains running between home and destination double the '\
+                  'destination value.',
+          },
+          {
             sym: :double_town_locations,
             short_name: 'Double town locations',
             desc: 'At setup each double town location becomes a blank hex, a single town or a double town.',

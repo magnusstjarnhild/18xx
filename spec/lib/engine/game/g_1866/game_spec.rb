@@ -95,6 +95,46 @@ describe Engine::Game::G1866::Game do
     end
   end
 
+  describe 'company destinations (§3.6.2)' do
+    let(:game) { described_class.new(%w[a b c], seed: 1, optional_rules: [:company_destinations]) }
+    let(:companies) { game.corporations.select { |c| game.corporation?(c) } }
+
+    it 'draws a different destination outside the home country for each company' do
+      destinations = companies.map(&:destination_coordinates)
+      expect(destinations.compact.size).to eq(11)
+      expect(destinations.uniq.size).to eq(11)
+      expect(companies.map { |c| game.country(c.destination_coordinates) == game.home_country(c) }.uniq).to eq([false])
+    end
+
+    it 'shows the destination on the charter and the map' do
+      company = companies.first
+      hex = game.hex_by_id(company.destination_coordinates)
+      expect(company.abilities.map(&:description)).to include("Destination: #{hex.location_name} (#{hex.id})")
+      expect(hex.tile.icons.map(&:name)).to include("#{company.id}_destination")
+    end
+
+    it 'gives no destination when only the home country is left' do
+      stub_const("#{described_class}::DESTINATIONS", %w[K9 H8])
+      french = companies.select { |c| game.home_country(c) == 'FR' }
+      expect(french.map(&:destination_coordinates).uniq).to eq([nil])
+    end
+
+    it 'adds the British and Spanish destinations in the Full Game' do
+      game = described_class.new(%w[a b c], seed: 2, optional_rules: %i[company_destinations full_game])
+      destinations = game.corporations.filter_map(&:destination_coordinates)
+      expect(destinations).to include('G1', 'D6', 'E3')
+    end
+
+    it 'never makes a destination a terminus' do
+      rules = %i[company_destinations city_adjustments]
+      termini = (1..10).flat_map do |seed|
+        game = described_class.new(%w[a b c], seed: seed, optional_rules: rules)
+        game.corporations.filter_map(&:destination_coordinates).map { |id| game.hex_by_id(id).tile.color }
+      end
+      expect(termini).not_to include(:gray)
+    end
+  end
+
   describe 'double town locations (§3.6.3)' do
     let(:game) { described_class.new(%w[a b c], seed: 1, optional_rules: [:double_town_locations]) }
 
