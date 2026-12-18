@@ -444,6 +444,17 @@ module Engine
 
         C_TILE_LABEL = %w[C1 C2 C3 C4 C5 C6 C7].freeze
 
+        CITY_ADJUSTMENTS = { one_fewer_slot: 5, extra_slot: 3, plus_ten: 5, terminus: 4, blank: 30 }.freeze
+        FULL_GAME_CITY_ADJUSTMENTS = { one_fewer_slot: 6, extra_slot: 3, plus_ten: 6, terminus: 4, blank: 34 }.freeze
+        CITY_ADJUSTMENT_NAMES = {
+          one_fewer_slot: 'one fewer token slot',
+          extra_slot: 'one extra token slot',
+          plus_ten: 'city value +10',
+          terminus: 'terminus',
+        }.freeze
+        CITY_ADJUSTMENT_VALUE = 10
+        TERMINUS_REVENUE = 'yellow_10|green_20|brown_40|gray_60'
+
         DOUBLE_TOWN_LOCATIONS = %w[G15 G19 J18 J12 K5 K23 L20 H12 H18 J16 L8 S21].freeze
         FULL_GAME_DOUBLE_TOWN_LOCATIONS = %w[E5 F4 Q3].freeze
         DOUBLE_TOWN_LOCATION_TILES = [
@@ -1118,6 +1129,7 @@ module Engine
                         end
                       end
                     end
+          revenue += city_adjustment_revenue(route, stops)
 
           # If the train is obsolete, pay half revenue
           revenue /= 2 if train.obsolete
@@ -1221,6 +1233,7 @@ module Engine
           setup_ferry_hex
 
           setup_double_town_locations if double_town_locations?
+          setup_city_adjustments if city_adjustments?
 
           @final_round = nil
           @game_end_three_rounds = nil
@@ -1789,6 +1802,10 @@ module Engine
           @optional_rules.include?(:double_town_locations)
         end
 
+        def city_adjustments?
+          @optional_rules.include?(:city_adjustments)
+        end
+
         def game_tiles
           return super unless double_town_locations?
 
@@ -1976,6 +1993,61 @@ module Engine
         def double_town_locations
           locations = self.class::DOUBLE_TOWN_LOCATIONS
           full_game? ? locations + self.class::FULL_GAME_DOUBLE_TOWN_LOCATIONS : locations
+        end
+
+        def setup_city_adjustments
+          hexes = @hexes.select do |hex|
+            hex.tile.color == :white && !hex.tile.label && !hex.tile.cities.empty? && !hex.tile.cities.any?(&:tokened?)
+          end
+          adjustments = city_adjustment_pile.flat_map { |adjustment, count| Array.new(count, adjustment) }.sort_by { rand }
+          @city_adjustments = hexes.zip(adjustments).to_h { |hex, adjustment| [hex.id, adjustment] }.reject { |_, a| a == :blank }
+          @city_adjustments.each do |hex_id, adjustment|
+            hex = hex_by_id(hex_id)
+            @log << "#{hex.location_name} (#{hex_id}) gets #{self.class::CITY_ADJUSTMENT_NAMES[adjustment]}"
+            adjust_city!(hex, adjustment)
+          end
+        end
+
+        def adjust_city!(hex, adjustment)
+          city = hex.tile.cities.first
+          case adjustment
+          when :one_fewer_slot
+            city.place_token(blocking_corporation, Token.new(blocking_corporation), check_tokenable: false)
+          when :extra_slot
+            city.tokens << nil
+          when :plus_ten
+            hex.tile.icons << Engine::Part::Icon.new('1866/plus_ten', 'plus_ten', true)
+          when :terminus
+            paths = (0..5).map { |edge| "path=a:#{edge},b:_0" }
+            code = ["offboard=revenue:#{self.class::TERMINUS_REVENUE}", *paths, "frame=color:#{hex.tile.frame.color}"]
+            hex.lay(Engine::Tile.from_code(hex.id, :gray, code.join(';'), preprinted: true))
+          end
+        end
+
+        def city_adjustment_pile
+          full_game? ? self.class::FULL_GAME_CITY_ADJUSTMENTS : self.class::CITY_ADJUSTMENTS
+        end
+
+        def blocking_corporation
+          @blocking_corporation ||= Corporation.new(sym: 'B', name: 'Blocking', logo: '1866/blocking', tokens: [0])
+        end
+
+        def add_extra_city_slot!(hex)
+          return unless @city_adjustments&.[](hex.id) == :extra_slot
+
+          city = hex.tile.cities.first
+          city.tokens << nil if city.tokens.size == city.normal_slots
+        end
+
+        def city_adjustment_revenue(route, stops)
+          return 0 unless @city_adjustments
+
+          stops.sum do |stop|
+            next 0 unless @city_adjustments[stop.hex.id] == :plus_ten
+            next 0 if train_type(route.train) == :etrain && !stop.tokened_by?(route.train.owner)
+
+            self.class::CITY_ADJUSTMENT_VALUE * stop.revenue_multiplier(route.train)
+          end
         end
 
         def setup_capital_hex

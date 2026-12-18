@@ -31,6 +31,12 @@ module Engine
             short_name: 'Double town locations',
             desc: 'At setup each double town location becomes a blank hex, a single town or a double town.',
           },
+          {
+            sym: :city_adjustments,
+            short_name: 'City adjustments',
+            desc: 'At setup each city without a label or home token may get one fewer or one extra token slot, '\
+                  '+10 value, or become a terminus.',
+          },
         ].freeze
       end
     end

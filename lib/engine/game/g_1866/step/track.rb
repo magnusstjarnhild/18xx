@@ -70,6 +70,7 @@ module Engine
 
             old_tile.reframe!(nil)
             hex.tile.reframe!(tile_frame.color, tile_frame.color2) if tile_frame
+            @game.add_extra_city_slot!(hex)
           end
 
           def tile_lay_index

@@ -125,6 +125,60 @@ describe Engine::Game::G1866::Game do
     end
   end
 
+  describe 'city adjustments (§3.6.4)' do
+    let(:game) { described_class.new(%w[a b c], seed: 1, optional_rules: [:city_adjustments]) }
+    let(:corporation) { game.corporations.find { |c| game.corporation?(c) } }
+
+    def city(hex_id)
+      game.hex_by_id(hex_id).tile.cities.first
+    end
+
+    def upgrade!(hex_id, tile_name)
+      hex = game.hex_by_id(hex_id)
+      hex.lay(game.tiles.find { |t| t.name == tile_name && !t.hex })
+      game.add_extra_city_slot!(hex)
+    end
+
+    it 'logs the adjustment of each city that is not blank' do
+      expect(game.log.to_a.map(&:message).grep(/ gets /).size).to eq(8)
+    end
+
+    it 'blocks a token slot for good with one fewer token slot' do
+      expect(city('E19').blocks?(corporation)).to be(true)
+      upgrade!('E19', '57')
+      upgrade!('E19', '15')
+      expect(city('E19').tokens.compact.map(&:corporation)).to eq([game.blocking_corporation])
+      expect(city('E19').blocks?(corporation)).to be(false)
+    end
+
+    it 'keeps one extra token slot through upgrades' do
+      expect(city('L18').slots).to eq(2)
+      upgrade!('L18', '57')
+      upgrade!('L18', '15')
+      expect(city('L18').slots).to eq(3)
+    end
+
+    it 'adds 10 to the city value, doubled for an E train only where it has a token' do
+      train = game.depot.trains.find { |t| t.variants.key?('4E') }
+      train.owner = corporation
+      route = instance_double(Engine::Route, train: train)
+      expect(game.city_adjustment_revenue(route, [city('I15'), city('H20'), city('E17')])).to eq(20)
+
+      train.variant = '4E'
+      expect(game.city_adjustment_revenue(route, [city('I15')])).to eq(0)
+      city('I15').place_token(corporation, corporation.next_token, check_tokenable: false)
+      expect(game.city_adjustment_revenue(route, [city('I15')])).to eq(20)
+    end
+
+    it 'replaces a terminus city with a grey tile ending track on all sides' do
+      terminus = game.hex_by_id('V18').tile
+      expect(terminus.color).to eq(:gray)
+      expect(terminus.exits.size).to eq(6)
+      expect(terminus.offboards.first.revenue.values).to eq([10, 20, 40, 60])
+      expect(terminus.cities).to be_empty
+    end
+  end
+
   describe 'setup (§3.1)' do
     let(:game) { described_class.new(%w[a b c], seed: 1) }
     let(:in_play) { game.corporations.select { |c| game.corporation?(c) } }
