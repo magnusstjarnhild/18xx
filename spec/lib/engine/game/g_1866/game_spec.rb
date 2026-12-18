@@ -172,6 +172,24 @@ describe Engine::Game::G1866::Game do
     end
   end
 
+  describe 'forming Germany and Italy (§10.3)' do
+    let(:game) { described_class.new(%w[a b c], seed: 1) }
+    let(:player) { game.players.first }
+    let(:germany) { game.corporation_by_id('DE') }
+
+    before { game.corporation_by_id('PRU').owner = player }
+
+    it 'is not possible before phase 3' do
+      expect(game.can_par?(germany, player)).to be(false)
+    end
+
+    it 'is possible for the president of Prussia from phase 3' do
+      game.phase.next!
+      expect(game.can_par?(germany, player)).to be(true)
+      expect(game.can_par?(germany, game.players.last)).to be(false)
+    end
+  end
+
   describe 'forced formation (§10.2.3)' do
     let(:game) { described_class.new(%w[a b c], seed: 1) }
     let(:player) { game.players.first }

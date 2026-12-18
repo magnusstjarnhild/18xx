@@ -692,6 +692,7 @@ module Engine
         end
 
         def can_par?(corporation, parrer)
+          return false if germany_or_italy_national?(corporation) && !convert_major_national?
           return false if corporation.id == self.class::GERMANY_NATIONAL && corporation_by_id('PRU').owner != parrer
           return false if corporation.id == self.class::ITALY_NATIONAL && corporation_by_id('K2S').owner != parrer
 
