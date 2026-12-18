@@ -426,14 +426,14 @@ module Engine
           'IT' => %w[SSFL IFT SFAI],
         }.freeze
         MAJOR_NATIONAL_DIVIDEND = {
-          'GB' => 35,
-          'DE' => 50,
-          'IT' => 50,
-          'FR' => 40,
-          'AHE' => 40,
-          'BNL' => 25,
-          'ESP' => 25,
-          'CH' => 10,
+          'GB' => { 'L' => 5, '2' => 10, '3' => 15, '4' => 20, '5' => 25, '6' => 30, '8' => 35, '10' => 40 },
+          'DE' => { '3' => 25, '4' => 30, '5' => 35, '6' => 40, '8' => 45, '10' => 50 },
+          'IT' => { '3' => 25, '4' => 30, '5' => 35, '6' => 40, '8' => 45, '10' => 50 },
+          'FR' => { 'L' => 5, '2' => 10, '3' => 15, '4' => 20, '5' => 25, '6' => 30, '8' => 35, '10' => 40 },
+          'AHE' => { 'L' => 10, '2' => 15, '3' => 20, '4' => 25, '5' => 25, '6' => 30, '8' => 35, '10' => 40 },
+          'BNL' => { 'L' => 5, '2' => 5, '3' => 10, '4' => 15, '5' => 15, '6' => 20, '8' => 25, '10' => 30 },
+          'ESP' => { 'L' => 5, '2' => 5, '3' => 10, '4' => 15, '5' => 15, '6' => 20, '8' => 25, '10' => 30 },
+          'CH' => { 'L' => 5, '2' => 5, '3' => 10, '4' => 10, '5' => 15, '6' => 15, '8' => 15, '10' => 20 },
         }.freeze
 
         C_TILE_LABEL = %w[C1 C2 C3 C4 C5 C6 C7].freeze
@@ -1713,7 +1713,12 @@ module Engine
         end
 
         def major_national_dividend(corporation)
-          self.class::MAJOR_NATIONAL_DIVIDEND[corporation.id]
+          self.class::MAJOR_NATIONAL_DIVIDEND[corporation.id][major_national_dividend_phase]
+        end
+
+        def major_national_dividend_phase
+          train_names = @phase.name.split('/')
+          train_names.reverse.find { |name| trains.any? { |t| t.name == name && !t.from_depot? } } || train_names.first
         end
 
         def national_track_layer

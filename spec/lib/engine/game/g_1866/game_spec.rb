@@ -107,8 +107,21 @@ describe Engine::Game::G1866::Game do
       step.dividend_options(national)[:payout]
     end
 
-    it 'pays the fixed dividend per share from table 15' do
-      expect(payout('DE')[:per_share]).to eq(50)
+    it 'pays the table 15 dividend per share for the L phase until a 2 train is bought' do
+      expect(payout('FR')[:per_share]).to eq(5)
+      expect(payout('AHE')[:per_share]).to eq(10)
+
+      game.depot.upcoming.first.tap do |train|
+        train.variant = '2'
+        train.owner = game.corporations.first
+      end
+      expect(payout('FR')[:per_share]).to eq(10)
+      expect(payout('AHE')[:per_share]).to eq(15)
+    end
+
+    it 'pays the table 15 dividend per share for the current phase' do
+      game.phase.next!
+      expect(payout('DE')[:per_share]).to eq(25)
       expect(payout('CH')[:per_share]).to eq(10)
     end
 
