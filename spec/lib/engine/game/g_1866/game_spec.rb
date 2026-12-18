@@ -158,6 +158,34 @@ describe Engine::Game::G1866::Game do
       expect(game.can_place_destination_token?(company)).to be(false)
     end
 
+    describe 'running between home and destination (§8.2.5.2)' do
+      let(:company) { companies.first }
+      let(:home) { game.home_cities(company).first }
+      let(:destination) { game.destination_city(company) }
+      let(:train) { game.depot.trains.find { |t| t.variants.key?('4E') } }
+      let(:route) { instance_double(Engine::Route, train: train, phase: game.phase) }
+
+      before do
+        game.place_home_token(company)
+        game.place_destination_token!(company)
+        train.owner = company
+      end
+
+      it 'doubles the destination value' do
+        expect(game.destination_revenue(route, [home, destination])).to eq(destination.route_revenue(game.phase, train))
+      end
+
+      it 'doubles it again for an E train' do
+        train.variant = '4E'
+        expect(game.destination_revenue(route, [home, destination])).to eq(2 * destination.route_base_revenue(game.phase, train))
+      end
+
+      it 'needs both home and destination on the route' do
+        expect(game.destination_revenue(route, [destination])).to eq(0)
+        expect(game.destination_revenue(route, [home])).to eq(0)
+      end
+    end
+
     it 'never makes a destination a terminus' do
       rules = %i[company_destinations city_adjustments]
       termini = (1..10).flat_map do |seed|

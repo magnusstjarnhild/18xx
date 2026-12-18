@@ -1134,6 +1134,7 @@ module Engine
                       end
                     end
           revenue += city_adjustment_revenue(route, stops)
+          revenue += destination_revenue(route, stops)
 
           # If the train is obsolete, pay half revenue
           revenue /= 2 if train.obsolete
@@ -1142,6 +1143,7 @@ module Engine
 
         def revenue_str(route)
           rev_str = super
+          rev_str += ' (Destination)' if destination_revenue(route, route.stops).positive?
           rev_str += ' (Obsolete)' if route.train.obsolete
           rev_str
         end
@@ -2024,6 +2026,17 @@ module Engine
           city.place_token(corporation, corporation.next_token, free: true, check_tokenable: false, extra_slot: extra_slot)
           clear_graph_for_entity(corporation)
           @log << "#{corporation.name} places its destination token on #{city.hex.location_name} (#{city.hex.id})"
+        end
+
+        def destination_revenue(route, stops)
+          corporation = route.train.owner
+          return 0 unless corporation.destination_coordinates
+
+          destination = destination_city(corporation)
+          return 0 if !destination.tokened_by?(corporation) || !stops.include?(destination)
+          return 0 unless stops.intersect?(home_cities(corporation))
+
+          destination.route_revenue(route.phase, route.train) + city_adjustment_revenue(route, [destination])
         end
 
         def destination_city(corporation)
