@@ -71,6 +71,10 @@ describe Engine::Game::G1866::Game do
       expect(in_play.size).to eq(11)
     end
 
+    it 'uses the standard game certificate limit (table 1)' do
+      expect(game.cert_limit).to eq(28)
+    end
+
     it 'includes a public company from each of France, A-H, Germany and Italy' do
       expect(described_class::REGION_CORPORATIONS.values.map { |ids| in_play.any? { |c| ids.include?(c.id) } })
         .to all(be(true))

@@ -415,7 +415,7 @@ module Engine
         ].freeze
 
         # *********** 1866 Specific constants ***********
-        CERT_LIMIT = { 3 => 33, 4 => 28, 5 => 23, 6 => 19 }.freeze
+        CERT_LIMIT = { 3 => 28, 4 => 24, 5 => 20, 6 => 17 }.freeze
         STARTING_CASH = { 3 => 900, 4 => 675, 5 => 540, 6 => 450 }.freeze
 
         CORPORATION_COUNT = 11
